@@ -248,10 +248,6 @@ function databaseExists($driver, $host, $port, $dbname, $charSet)
     }
 }
 
-/**
- * Attempt to create the database (MySQL/Postgres/SQLite).
- * Returns ['success' => bool, 'message' => string, 'debug' => string|null]
- */
 function createDatabase($driver, $host, $port, $dbname, $charSet)
 {
     $driver = strtolower($driver);
@@ -348,11 +344,6 @@ function quoteIdentifier($identifier)
     }
 }
 
-/**
- * Normalize a MySQL-flavoured type string to an equivalent PostgreSQL type.
- * Used when the connected driver is Postgres but the source snapshot came
- * from MySQL (or the user pasted MySQL DDL).
- */
 function mysqlTypeToPg($type)
 {
     $t = strtolower(trim((string)$type));
@@ -386,9 +377,6 @@ function mysqlTypeToPg($type)
     return $t;
 }
 
-/**
- * Normalize a PostgreSQL type string to an equivalent MySQL type.
- */
 function pgTypeToMysql($type)
 {
     $t = strtolower(trim((string)$type));
@@ -416,9 +404,6 @@ function pgTypeToMysql($type)
     return $t;
 }
 
-/**
- * Convert a type string to the canonical form for the current driver.
- */
 function toLocalType($type)
 {
     if (isPostgres()) return mysqlTypeToPg($type);
@@ -797,10 +782,6 @@ function truncateTable($pdo, $table)
     return $result;
 }
 
-/**
- * Build a portable CREATE TABLE statement for the current driver.
- * Handles auto-increment / identity, defaults and primary key.
- */
 function buildCreateTableStatement($table, $srcTable)
 {
     $qTable = quoteIdentifier($table);
@@ -1032,13 +1013,6 @@ function getCreateTableSQL($pdo, $table)
     }
 }
 
-/**
- * Split SQL text into statements, handling:
- *  - single/double quoted strings
- *  - MySQL backslash escapes
- *  - PostgreSQL dollar-quoted bodies ($$ ... $$, $tag$ ... $tag$)
- *  - line and block comments
- */
 function splitSqlStatements($sql)
 {
     $statements = [];
@@ -1174,11 +1148,6 @@ function splitSqlStatements($sql)
     return $statements;
 }
 
-/**
- * Rewrite a statement so it is valid on the current driver when the source
- * dump was written for a different one. Conservative: only rewrites the
- * boilerplate that PDO cannot abstract.
- */
 function adaptStatementForDriver($stmt)
 {
     $trimmed = ltrim($stmt);
@@ -1437,10 +1406,6 @@ function getLiveSchemaCanonical($pdo)
     return ['success' => true, 'schema' => $live];
 }
 
-/**
- * Canonical type for comparison: convert to the local driver's dialect,
- * strip length hints that differ across engines, and normalize synonyms.
- */
 function canonicalType($type)
 {
     $t = strtolower(trim((string)$type));
