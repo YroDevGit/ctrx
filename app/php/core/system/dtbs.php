@@ -29,6 +29,153 @@ $driver = env("dbdriver") ?? "mysql";
 
 $driver = strtolower($driver);
 
+$__dbExists = databaseExists($driver, $host, $port, $dbname, DB_CHARSET);
+
+if (!$__dbExists) {
+    $missingDbName = htmlspecialchars($dbname);
+    $missingDriver = htmlspecialchars($driver);
+    $ctrxStyles = '/views/code/src/style/dtbs.css';
+?>
+    <!DOCTYPE html>
+    <html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Database Not Found - <?= $missingDbName ?></title>
+        <?= ctrx_icons() ?>
+        <link rel="stylesheet" href="<?= $ctrxStyles ?>">
+        <style>
+            .db-missing-wrap {
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+                background: #f4f6f9;
+            }
+
+            .db-missing-card {
+                max-width: 640px;
+                width: 100%;
+                background: #fff;
+                border-radius: 10px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
+                padding: 36px 32px;
+                border-top: 4px solid #0d6efd;
+            }
+
+            .db-missing-card h1 {
+                font-size: 22px;
+                color: #0d6efd;
+                margin: 0 0 8px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+
+            .db-missing-card .db-name {
+                font-family: monospace;
+                background: #f1f3f5;
+                padding: 2px 8px;
+                border-radius: 4px;
+                color: #212529;
+            }
+
+            .db-missing-card p {
+                color: #6c757d;
+                font-size: 14px;
+                line-height: 1.6;
+                margin: 12px 0;
+            }
+
+            .code-block {
+                background: #1e1e1e;
+                color: #d4d4d4;
+                padding: 14px 16px;
+                border-radius: 6px;
+                font-family: monospace;
+                font-size: 13px;
+                margin: 16px 0;
+                user-select: all;
+            }
+
+            .db-missing-actions {
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+                margin-top: 22px;
+            }
+
+            .db-missing-meta {
+                font-size: 12px;
+                color: #adb5bd;
+                margin-top: 20px;
+                border-top: 1px solid #eef0f2;
+                padding-top: 14px;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="db-missing-wrap">
+            <div class="db-missing-card">
+                <h1><span class="icon"></span> Database Not Found</h1>
+                <p>
+                    DATABASE <span class="db-name">'<?= $missingDbName ?>'</span> (driver:
+                    <code><?= $missingDriver ?></code>) was not found on this server.
+                </p>
+                <p>You can create it in one of two ways:</p>
+
+                <p><strong>Command line:</strong></p>
+                <div class="code-block">php cli db:load</div>
+
+                <p><strong>Command line (Using docker):</strong></p>
+                <div class="code-block">php cli - db:load</div>
+
+                <div class="db-missing-meta">
+                    Host: <?= htmlspecialchars($host) ?>:<?= htmlspecialchars($port) ?> &nbsp;•&nbsp;
+                    User: <?= htmlspecialchars(env('dbuser')) ?>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            async function ctrxCreateDatabase() {
+                const btn = document.getElementById('ctrxCreateDbBtn');
+                const original = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Creating...';
+                try {
+                    const fd = new FormData();
+                    fd.append('action', 'createDatabase');
+                    const res = await fetch(window.location.href, {
+                        method: 'POST',
+                        body: fd
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        btn.innerHTML = '✅ Created — reloading...';
+                        setTimeout(() => window.location.reload(), 900);
+                    } else {
+                        alert(data.message || 'Creation failed');
+                        btn.disabled = false;
+                        btn.innerHTML = original;
+                    }
+                } catch (e) {
+                    alert('Error: ' + e.message);
+                    btn.disabled = false;
+                    btn.innerHTML = original;
+                }
+            }
+        </script>
+    </body>
+
+    </html>
+<?php
+    exit;
+}
+
 function getDBConnection($driver, $host, $port, $dbname, $charSet)
 {
     try {
@@ -60,10 +207,123 @@ function getDBConnection($driver, $host, $port, $dbname, $charSet)
     }
 }
 
+function databaseExists($driver, $host, $port, $dbname, $charSet)
+{
+    $driver = strtolower($driver);
+    try {
+        switch ($driver) {
+            case 'mysql':
+            case 'mariadb':
+                $dsn = "mysql:host=$host;port=$port;charset=$charSet;";
+                $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_TIMEOUT => 5,
+                ]);
+                $stmt = $pdo->prepare("SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?");
+                $stmt->execute([$dbname]);
+                return $stmt->fetchColumn() !== false;
+
+            case 'pgsql':
+            case 'postgres':
+            case 'postgresql':
+                $dsn = "pgsql:host=$host;port=$port;dbname=postgres;";
+                $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_TIMEOUT => 5,
+                ]);
+                $stmt = $pdo->prepare("SELECT 1 FROM pg_database WHERE datname = ?");
+                $stmt->execute([$dbname]);
+                return $stmt->fetchColumn() !== false;
+
+            case 'sqlite':
+                $path = $dbname;
+                if ($path === ':memory:') return true;
+                return file_exists($path) && filesize($path) > 0;
+
+            default:
+                return false;
+        }
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+/**
+ * Attempt to create the database (MySQL/Postgres/SQLite).
+ * Returns ['success' => bool, 'message' => string, 'debug' => string|null]
+ */
+function createDatabase($driver, $host, $port, $dbname, $charSet)
+{
+    $driver = strtolower($driver);
+    try {
+        switch ($driver) {
+            case 'mysql':
+            case 'mariadb':
+                $dsn = "mysql:host=$host;port=$port;charset=$charSet;";
+                $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_TIMEOUT => 5,
+                ]);
+                $safe = str_replace('`', '``', $dbname);
+                $pdo->exec("CREATE DATABASE IF NOT EXISTS `$safe` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+                return ['success' => true, 'message' => "Database '$dbname' created.", 'debug' => null];
+
+            case 'pgsql':
+            case 'postgres':
+            case 'postgresql':
+                // Prefer 'postgres' maintenance DB; fall back to 'template1'
+                $lastErr = null;
+                foreach (['postgres', 'template1'] as $maint) {
+                    try {
+                        $dsn = "pgsql:host=$host;port=$port;dbname=$maint;";
+                        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                            PDO::ATTR_TIMEOUT => 5,
+                        ]);
+                        $safe = str_replace('"', '""', $dbname);
+                        $pdo->exec('CREATE DATABASE "' . $safe . '"');
+                        return ['success' => true, 'message' => "Database '$dbname' created.", 'debug' => null];
+                    } catch (PDOException $e) {
+                        $lastErr = $e->getMessage();
+                        // If it already exists, report success
+                        if (stripos($lastErr, 'already exists') !== false) {
+                            return ['success' => true, 'message' => "Database '$dbname' already exists.", 'debug' => null];
+                        }
+                    }
+                }
+                return ['success' => false, 'message' => "Failed to create database '$dbname'.", 'debug' => $lastErr];
+
+            case 'sqlite':
+                $dir = dirname($dbname);
+                if (!is_dir($dir)) {
+                    return ['success' => false, 'message' => "SQLite directory does not exist: $dir", 'debug' => null];
+                }
+                if (!is_writable($dir)) {
+                    return ['success' => false, 'message' => "SQLite directory is not writable: $dir", 'debug' => null];
+                }
+                if (!file_exists($dbname)) {
+                    $pdo = new PDO("sqlite:" . $dbname);
+                    $pdo->exec("CREATE TABLE IF NOT EXISTS _ctrx_init (id INTEGER PRIMARY KEY)");
+                    $pdo->exec("DROP TABLE _ctrx_init");
+                }
+                return ['success' => true, 'message' => "SQLite database ready.", 'debug' => null];
+
+            default:
+                return ['success' => false, 'message' => "Unsupported driver: $driver", 'debug' => null];
+        }
+    } catch (PDOException $e) {
+        $msg = $e->getMessage();
+        if (stripos($msg, 'Access denied') !== false) {
+            $msg .= " — The user '" . env('dbuser') . "' lacks CREATE privileges. Run: GRANT CREATE ON *.* TO '" . env('dbuser') . "'@'%';";
+        }
+        return ['success' => false, 'message' => "Failed to create database '$dbname'.", 'debug' => $msg];
+    }
+}
+
 function isPostgres()
 {
     global $driver;
-    return isset(['pgsql'=>1, 'postgres'=>2, 'postgresql'=>3][$driver]);
+    return isset(['pgsql' => 1, 'postgres' => 2, 'postgresql' => 3][$driver]);
 }
 
 function isSqlite()
@@ -75,7 +335,7 @@ function isSqlite()
 function isMysql()
 {
     global $driver;
-    return isset(['mysql'=>1, 'mariadb'=>1][$driver]);
+    return isset(['mysql' => 1, 'mariadb' => 1][$driver]);
 }
 
 function quoteIdentifier($identifier)
@@ -103,7 +363,7 @@ function mysqlTypeToPg($type)
         $base = $m[1];
         if ($base === 'tinyint')  return 'smallint';
         if ($base === 'smallint') return 'smallint';
-        if ($base === 'mediumint')return 'integer';
+        if ($base === 'mediumint') return 'integer';
         if ($base === 'int' || $base === 'integer') return 'integer';
         if ($base === 'bigint')   return 'bigint';
     }
@@ -1047,7 +1307,7 @@ function executeCustomQuery($pdo, $sql)
         $stmt->execute();
 
         $isSelect = stripos(trim($sql), 'SELECT') === 0
-                 || stripos(trim($sql), 'WITH') === 0;
+            || stripos(trim($sql), 'WITH') === 0;
 
         if ($isSelect) {
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1079,14 +1339,14 @@ function getDBTimezone($pdo)
             $result = executeQuery($pdo, $sql);
             if ($result['success']) {
                 $row = $result['data']->fetch();
-                return ["timezone"=>$row['timezone'], "ctime"=>$row['cdate'] ?? null] ?? 'Unknown';
+                return ["timezone" => $row['timezone'], "ctime" => $row['cdate'] ?? null] ?? 'Unknown';
             }
         } elseif (isPostgres()) {
             $sql = "SELECT to_char(NOW(), 'FMMonth FMDD YYYY FMHH12:MIam') AS cdate, TO_CHAR(EXTRACT(TIMEZONE FROM NOW()) * INTERVAL '1 second', 'HH24:MI') AS timezone";
             $result = executeQuery($pdo, $sql);
             if ($result['success']) {
                 $row = $result['data']->fetch();
-                return ["timezone"=>$row['timezone'], "ctime"=>$row['cdate'] ?? null] ?? 'Unknown';
+                return ["timezone" => $row['timezone'], "ctime" => $row['cdate'] ?? null] ?? 'Unknown';
             }
         } elseif (isSqlite()) {
             return ['timezone' => 'UTC', 'ctime' => date('F j Y g:ia')];
@@ -1363,8 +1623,10 @@ function buildMigrationPlan($sourceJson, $liveSchema)
 
                     $srcNorm  = normalizeColumnForCompare($srcCol);
                     $liveNorm = normalizeColumnForCompare($liveCol);
-                    if (preg_match('/varchar\((\d+)\)/', $liveNorm['type'], $m1)
-                        && preg_match('/varchar\((\d+)\)/', $srcNorm['type'], $m2)) {
+                    if (
+                        preg_match('/varchar\((\d+)\)/', $liveNorm['type'], $m1)
+                        && preg_match('/varchar\((\d+)\)/', $srcNorm['type'], $m2)
+                    ) {
                         if ((int)$m2[1] < (int)$m1[1]) {
                             $plan['warnings'][] = "Column `$table`.`$colName` is being shrunk from {$liveNorm['type']} to {$srcNorm['type']} — existing data may be truncated.";
                         }
@@ -1664,7 +1926,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Database Manager - <?= $dbname ?></title>
-    <?=ctrx_icons()?>
+    <?= ctrx_icons() ?>
     <link rel="stylesheet" href="/views/code/src/style/dtbs.css">
 </head>
 
@@ -1682,16 +1944,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
 
             <div class="db-header-actions">
                 <button class="btn btn-success btn-sm export-sql-btn" onclick="showExportModal()">
-                <span class="icon"></span>Export SQL
+                    <span class="icon"></span>Export SQL
                 </button>
                 <button class="btn btn-info btn-sm" onclick="showImportModal()">
-                <span class="icon"></span>Import SQL
+                    <span class="icon"></span>Import SQL
                 </button>
                 <button class="btn btn-warning btn-sm" onclick="showMigrationModal()">
-                <span class="icon"></span>Migration
+                    <span class="icon"></span>Migration
                 </button>
                 <button class="btn btn-outline-secondary btn-sm" onclick="refreshAll()">
-                <span class="icon"></span>Refresh
+                    <span class="icon"></span>Refresh
                 </button>
                 <a href="/ctrx">
                     <button class="btn btn-outline-secondary btn-sm"><span class="icon"></span>Home</button>
@@ -1703,7 +1965,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             <div class="input-group">
                 <textarea class="form-control" id="queryInput" placeholder="Enter SQL query here... (e.g., SELECT * FROM users)"></textarea>
                 <button class="btn btn-primary" onclick="executeCustomQuery()">
-                <span class="icon"></span>Execute
+                    <span class="icon"></span>Execute
                 </button>
             </div>
             <div id="queryResultContainer" class="query-result-container"></div>
@@ -1717,7 +1979,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
                     <div class="card-header">
                         <h5><span class="icon"></span>Tables</h5>
                         <button class="btn btn-primary btn-sm" onclick="showCreateTableModal()">
-                        <span class="icon"></span>New
+                            <span class="icon"></span>New
                         </button>
                     </div>
                     <div id="tableList">
@@ -1726,10 +1988,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
                     <hr style="margin: 15px 0;">
                     <div>
                         <button class="btn btn-outline-danger btn-sm w-100" onclick="dropTable()">
-                        <span class="icon"></span>Drop Table
+                            <span class="icon"></span>Drop Table
                         </button>
                         <button class="btn btn-outline-secondary btn-sm w-100 mt-2" onclick="showRenameTableModal()">
-                        <span class="icon"></span>Rename Table
+                            <span class="icon"></span>Rename Table
                         </button>
                     </div>
                 </div>
@@ -1755,7 +2017,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
                 <button class="btn-close" onclick="closeModal('credentialsModal')">×</button>
             </div>
             <div align="center" style="margin-top: 5px;">
-            <span class="" id="timezoneDisplay"><span class="icon"></span> Loading timezone...</span>
+                <span class="" id="timezoneDisplay"><span class="icon"></span> Loading timezone...</span>
             </div>
             <div class="modal-body">
                 <?php
@@ -1835,7 +2097,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeModal('exportModal')">Cancel</button>
                 <button class="btn btn-success" onclick="exportSQL()">
-                <span class="icon"></span>Export SQL
+                    <span class="icon"></span>Export SQL
                 </button>
             </div>
         </div>
@@ -1880,8 +2142,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
                     <p style="margin-bottom: 12px; color: #6c757d; font-size: 14px;">
                         Paste your SQL query below. Multiple statements separated by semicolons are supported.
                     </p>
-                    <textarea id="sqlPasteInput" class="form-control" rows="12" 
-placeholder="-- Paste your SQL here
+                    <textarea id="sqlPasteInput" class="form-control" rows="12"
+                        placeholder="-- Paste your SQL here
 CREATE TABLE IF NOT EXISTS users (
     id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(100)
@@ -2036,7 +2298,7 @@ INSERT IGNORE INTO users (id, name) VALUES (1, 'John');"></textarea>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeModal('removeColumnModal')">Cancel</button>
                 <button class="btn btn-danger" onclick="removeColumn()">
-                <span class="icon"></span>Remove Column
+                    <span class="icon"></span>Remove Column
                 </button>
             </div>
         </div>
@@ -2218,7 +2480,7 @@ INSERT IGNORE INTO users (id, name) VALUES (1, 'John');"></textarea>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeModal('exportSingleModal')">Cancel</button>
                 <button class="btn btn-success" onclick="exportSingleTable()">
-                <span class="icon"></span>Export
+                    <span class="icon"></span>Export
                 </button>
             </div>
         </div>
@@ -3884,11 +4146,11 @@ INSERT IGNORE INTO users (id, name) VALUES (1, 'John');"></textarea>
             const container = document.getElementById('migrationPreviewContainer');
 
             const createCount = Object.keys(plan.tables_to_create || {}).length;
-            const addCount    = (plan.columns_to_add || []).length;
-            const modCount    = (plan.columns_to_modify || []).length;
-            const unchanged   = plan.columns_unchanged || 0;
-            const orphanCols  = (plan.orphaned_columns || []).length;
-            const orphanTbls  = (plan.orphaned_tables || []).length;
+            const addCount = (plan.columns_to_add || []).length;
+            const modCount = (plan.columns_to_modify || []).length;
+            const unchanged = plan.columns_unchanged || 0;
+            const orphanCols = (plan.orphaned_columns || []).length;
+            const orphanTbls = (plan.orphaned_tables || []).length;
 
             let html = `<div class="migration-summary">
                 <div class="migration-stat add">
@@ -3943,80 +4205,83 @@ INSERT IGNORE INTO users (id, name) VALUES (1, 'John');"></textarea>
             if (addCount) {
                 html += `<div class="migration-section-title"><span class="icon"></span> Columns to ADD</div>`;
                 plan.columns_to_add.forEach(c => {
-                    html += `<div class="migration-code"><span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span> <span class="kw">ADD COLUMN</span> <span class="col">\`${c.column}\`</span> ${c.definition.replace(/^`[^`]+`\s+/, '')};</div>`;
+                        html += `<div class="migration-code"><span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span> <span class="kw">ADD COLUMN</span> <span class="col">\`${c.column}\`</span> ${c.definition.replace(/^`[^`]+`\s+/, '')};</div>`;
                 });
             }
 
             if (modCount) {
-                html += `<div class="migration-section-title"><span class="icon"></span> Columns to MODIFY</div>`;
+                html += ` < div class = "migration-section-title" > < span class = "icon" >  < /span> Columns to MODIFY</div > `;
                 plan.columns_to_modify.forEach(c => {
-                    html += `<div class="migration-code"><span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span> <span class="kw">MODIFY COLUMN</span> <span class="col">\`${c.column}\`</span> ${c.definition.replace(/^`[^`]+`\s+/, '')};
-<span style="color:#6a9955;">-- from:</span> ${c.from.type} | null:${c.from.nullable} | default:${c.from.default === null ? 'NULL' : c.from.default}
-<span style="color:#6a9955;">-- to:  </span> ${c.to.type} | null:${c.to.nullable} | default:${c.to.default === null ? 'NULL' : c.to.default}</div>`;
+                    html += ` < div class = "migration-code" > < span class = "kw" > ALTER TABLE < /span> <span class="tbl">\`${c.table}\`</span > < span class = "kw" > MODIFY COLUMN < /span> <span class="col">\`${c.column}\`</span > $ {
+                            c.definition.replace(/^`[^`]+`\s+/, '')
+                        }; <
+                        span style = "color:#6a9955;" > --from: < /span> ${c.from.type} | null:${c.from.nullable} | default:${c.from.default === null ? 'NULL' : c.from.default} <
+                            span style = "color:#6a9955;" > --to: < /span> ${c.to.type} | null:${c.to.nullable} | default:${c.to.default === null ? 'NULL' : c.to.default}</div > `;
                 });
             }
 
             if (orphanCols) {
-                html += `<div class="migration-section-title">🔵 Orphaned columns (exist in DB, not in JSON — will NOT be dropped)</div>`;
-                html += `<div class="migration-code">`;
-                plan.orphaned_columns.forEach(o => {
-                    html += `<span class="col">\`${o.table}\`.\`${o.column}\`</span><br>`;
-                });
-                html += `</div>`;
-            }
-
-            if (orphanTbls) {
-                html += `<div class="migration-section-title">🔵 Orphaned tables (exist in DB, not in JSON — will NOT be dropped)</div>`;
-                html += `<div class="migration-code">`;
-                plan.orphaned_tables.forEach(t => {
-                    html += `<span class="tbl">\`${t}\`</span><br>`;
-                });
-                html += `</div>`;
-            }
-
-            container.innerHTML = html;
-        }
-
-        async function migrationApply() {
-            if (!migrationFileText) {
-                showAlert('Please preview the migration first', 'warning');
-                return;
-            }
-            if (!confirm('Apply this migration to the database? Only ADD/MODIFY/CREATE operations will be executed. Nothing will be dropped.')) {
-                return;
-            }
-
-            const btn = document.getElementById('migrationApplyBtn');
-            const originalText = btn.innerHTML;
-            btn.innerHTML = '⏳ Applying...';
-            btn.disabled = true;
-
-            try {
-                const result = await apiRequest('migrationApply', {
-                    migration_json: migrationFileText
-                });
-
-                if (result.success) {
-                    showAlert(result.message || 'Migration applied successfully', 'success');
-                    document.getElementById('migrationApplyBtn').style.display = 'none';
-                    document.getElementById('migrationPreviewContainer').innerHTML = '';
-                    await loadTables();
-                    if (currentTable) {
-                        await loadTableInfo();
-                        await loadTableData();
+                html += ` < div class = "migration-section-title" > 🔵Orphaned columns(exist in DB, not in JSON— will NOT be dropped) < /div>`;
+                        html += `<div class="migration-code">`;
+                        plan.orphaned_columns.forEach(o => {
+                            html += `<span class="col">\`${o.table}\`.\`${o.column}\`</span><br>`;
+                        });
+                        html += `</div>`;
                     }
-                } else {
-                    showAlert((result.message || 'Migration failed') +
-                        (result.errors && result.errors.length ? ' — ' + result.errors.join('; ') : ''),
-                        'danger');
+
+                    if (orphanTbls) {
+                        html += `<div class="migration-section-title">🔵 Orphaned tables (exist in DB, not in JSON — will NOT be dropped)</div>`;
+                        html += `<div class="migration-code">`;
+                        plan.orphaned_tables.forEach(t => {
+                            html += `<span class="tbl">\`${t}\`</span><br>`;
+                        });
+                        html += `</div>`;
+                    }
+
+                    container.innerHTML = html;
                 }
-            } catch (error) {
-                showAlert('Migration apply error: ' + error.message, 'danger');
-            } finally {
-                btn.innerHTML = originalText;
-                btn.disabled = false;
-            }
-        }
+
+                async function migrationApply() {
+                    if (!migrationFileText) {
+                        showAlert('Please preview the migration first', 'warning');
+                        return;
+                    }
+                    if (!confirm('Apply this migration to the database? Only ADD/MODIFY/CREATE operations will be executed. Nothing will be dropped.')) {
+                        return;
+                    }
+
+                    const btn = document.getElementById('migrationApplyBtn');
+                    const originalText = btn.innerHTML;
+                    btn.innerHTML = '⏳ Applying...';
+                    btn.disabled = true;
+
+                    try {
+                        const result = await apiRequest('migrationApply', {
+                            migration_json: migrationFileText
+                        });
+
+                        if (result.success) {
+                            showAlert(result.message || 'Migration applied successfully', 'success');
+                            document.getElementById('migrationApplyBtn').style.display = 'none';
+                            document.getElementById('migrationPreviewContainer').innerHTML = '';
+                            await loadTables();
+                            if (currentTable) {
+                                await loadTableInfo();
+                                await loadTableData();
+                            }
+                        } else {
+                            showAlert((result.message || 'Migration failed') +
+                                (result.errors && result.errors.length ? ' — ' + result.errors.join('; ') : ''),
+                                'danger');
+                        }
+                    } catch (error) {
+                        showAlert('Migration apply error: ' + error.message, 'danger');
+                    } finally {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }
+                }
     </script>
 </body>
+
 </html>
