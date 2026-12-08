@@ -4168,84 +4168,96 @@ INSERT IGNORE INTO users (id, name) VALUES (1, 'John');"></textarea>
             }
 
             if (addCount) {
-                html += `<div class="migration-section-title"><span class="icon"></span> Columns to ADD</div>`;
+                html += `<div class="migration-section-header">➕ Columns to Add (${addCount})</div>`;
                 plan.columns_to_add.forEach(c => {
-                        html += `<div class="migration-code"><span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span> <span class="kw">ADD COLUMN</span> <span class="col">\`${c.column}\`</span> ${c.definition.replace(/^`[^`]+`\s+/, '')};</div>`;
+                    const cleanDef = c.definition.replace(/^[`"][^`"]+[`"]\s+/, '');
+                    html += `<div class="migration-code">
+                        <span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span>
+                        <span class="kw">ADD COLUMN</span> <span class="col">\`${c.column}\`</span>
+                        ${cleanDef};
+                    </div>`;
                 });
             }
 
             if (modCount) {
-                html += ` < div class = "migration-section-title" > < span class = "icon" >  < /span> Columns to MODIFY</div > `;
+                html += `<div class="migration-section-title"><span class="icon"></span> Columns to MODIFY</div>`;
+
                 plan.columns_to_modify.forEach(c => {
-                    html += ` < div class = "migration-code" > < span class = "kw" > ALTER TABLE < /span> <span class="tbl">\`${c.table}\`</span > < span class = "kw" > MODIFY COLUMN < /span> <span class="col">\`${c.column}\`</span > $ {
-                            c.definition.replace(/^`[^`]+`\s+/, '')
-                        }; <
-                        span style = "color:#6a9955;" > --from: < /span> ${c.from.type} | null:${c.from.nullable} | default:${c.from.default === null ? 'NULL' : c.from.default} <
-                            span style = "color:#6a9955;" > --to: < /span> ${c.to.type} | null:${c.to.nullable} | default:${c.to.default === null ? 'NULL' : c.to.default}</div > `;
+                    const cleanDef = c.definition.replace(/^[`"][^`"]+[`"]\s+/, '');
+                    const fromDefault = c.from.default === null ? 'NULL' : c.from.default;
+                    const toDefault = c.to.default === null ? 'NULL' : c.to.default;
+
+                    html += `<div class="migration-code">
+            <span class="kw">ALTER TABLE</span> <span class="tbl">\`${c.table}\`</span>
+            <span class="kw">MODIFY COLUMN</span> <span class="col">\`${c.column}\`</span>
+            ${cleanDef};
+            <span style="color:#6a9955;"> --from: </span> ${c.from.type} | null:${c.from.nullable} | default:${fromDefault}
+            <span style="color:#6a9955;"> --to: </span>   ${c.to.type}   | null:${c.to.nullable}   | default:${toDefault}
+        </div>`;
                 });
             }
 
             if (orphanCols) {
                 html += ` < div class = "migration-section-title" > 🔵Orphaned columns(exist in DB, not in JSON— will NOT be dropped) < /div>`;
-                        html += `<div class="migration-code">`;
-                        plan.orphaned_columns.forEach(o => {
-                            html += `<span class="col">\`${o.table}\`.\`${o.column}\`</span><br>`;
-                        });
-                        html += `</div>`;
-                    }
+                html += `<div class="migration-code">`;
+                plan.orphaned_columns.forEach(o => {
+                    html += `<span class="col">\`${o.table}\`.\`${o.column}\`</span><br>`;
+                });
+                html += `</div>`;
+            }
 
-                    if (orphanTbls) {
-                        html += `<div class="migration-section-title">🔵 Orphaned tables (exist in DB, not in JSON — will NOT be dropped)</div>`;
-                        html += `<div class="migration-code">`;
-                        plan.orphaned_tables.forEach(t => {
-                            html += `<span class="tbl">\`${t}\`</span><br>`;
-                        });
-                        html += `</div>`;
-                    }
+            if (orphanTbls) {
+                html += `<div class="migration-section-title">🔵 Orphaned tables (exist in DB, not in JSON — will NOT be dropped)</div>`;
+                html += `<div class="migration-code">`;
+                plan.orphaned_tables.forEach(t => {
+                    html += `<span class="tbl">\`${t}\`</span><br>`;
+                });
+                html += `</div>`;
+            }
 
-                    container.innerHTML = html;
+            container.innerHTML = html;
+        }
+
+        async function migrationApply() {
+            if (!migrationFileText) {
+                showAlert('Please preview the migration first', 'warning');
+                return;
+            }
+            if (!confirm('Apply this migration to the database? Only ADD/MODIFY/CREATE operations will be executed. Nothing will be dropped.')) {
+                return;
+            }
+
+            const btn = document.getElementById('migrationApplyBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ Applying...';
+            btn.disabled = true;
+
+            try {
+                const result = await apiRequest('migrationApply', {
+                    migration_json: migrationFileText
+                });
+
+                if (result.success) {
+                    showAlert(result.message || 'Migration applied successfully', 'success');
+                    document.getElementById('migrationApplyBtn').style.display = 'none';
+                    document.getElementById('migrationPreviewContainer').innerHTML = '';
+                    await loadTables();
+                    if (currentTable) {
+                        await loadTableInfo();
+                        await loadTableData();
+                    }
+                } else {
+                    showAlert((result.message || 'Migration failed') +
+                        (result.errors && result.errors.length ? ' — ' + result.errors.join('; ') : ''),
+                        'danger');
                 }
-
-                async function migrationApply() {
-                    if (!migrationFileText) {
-                        showAlert('Please preview the migration first', 'warning');
-                        return;
-                    }
-                    if (!confirm('Apply this migration to the database? Only ADD/MODIFY/CREATE operations will be executed. Nothing will be dropped.')) {
-                        return;
-                    }
-
-                    const btn = document.getElementById('migrationApplyBtn');
-                    const originalText = btn.innerHTML;
-                    btn.innerHTML = '⏳ Applying...';
-                    btn.disabled = true;
-
-                    try {
-                        const result = await apiRequest('migrationApply', {
-                            migration_json: migrationFileText
-                        });
-
-                        if (result.success) {
-                            showAlert(result.message || 'Migration applied successfully', 'success');
-                            document.getElementById('migrationApplyBtn').style.display = 'none';
-                            document.getElementById('migrationPreviewContainer').innerHTML = '';
-                            await loadTables();
-                            if (currentTable) {
-                                await loadTableInfo();
-                                await loadTableData();
-                            }
-                        } else {
-                            showAlert((result.message || 'Migration failed') +
-                                (result.errors && result.errors.length ? ' — ' + result.errors.join('; ') : ''),
-                                'danger');
-                        }
-                    } catch (error) {
-                        showAlert('Migration apply error: ' + error.message, 'danger');
-                    } finally {
-                        btn.innerHTML = originalText;
-                        btn.disabled = false;
-                    }
-                }
+            } catch (error) {
+                showAlert('Migration apply error: ' + error.message, 'danger');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
     </script>
 </body>
 
