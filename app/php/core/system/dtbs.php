@@ -133,6 +133,10 @@ if (!$__dbExists) {
                 <p><strong>Command line (Using docker):</strong></p>
                 <div class="code-block">php cli - db:load</div>
 
+                <div style="padding-top:10px;">
+                    After executing command or having the database, please <a href=""><b>reload page</b></a>
+                </div>
+
                 <div class="db-missing-meta">
                     Host: <?= htmlspecialchars($host) ?>:<?= htmlspecialchars($port) ?> &nbsp;•&nbsp;
                     User: <?= htmlspecialchars(env('dbuser')) ?>

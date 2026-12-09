@@ -1294,7 +1294,7 @@ if ($route == "run" || $route == "server") {
         $stmnt = $pdo->prepare("Create database $dbname;");
         $stmnt->execute();
         $rowcount = $stmnt->rowCount();
-        echo "✔️ Database $dbname created\n\n";
+        echo "\n✔️ Database $dbname created\n";
         exit;
     } catch (PDOException $e) {
         echo "❌ " . $e->getMessage();
