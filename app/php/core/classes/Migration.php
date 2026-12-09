@@ -445,6 +445,10 @@ class Migration
             }
             return "$quotedCol " . implode(" ", array_merge([$pgType], $extras));
         }
+        
+        if ($autoIncrement) {
+            $extras[] = "AUTO_INCREMENT";
+        }
 
         return "$quotedCol " . implode(" ", array_merge($typeParts, $extras));
     }
