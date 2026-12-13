@@ -386,7 +386,7 @@ class Ctrx
             fclose($fp);
             include_once "app/php/core/partials/cbe.php";
             if (cbe_ctrx_endpoint() == "FE") {
-                die("Too many attempts, please try again later.");
+                die(self::$xrateMessage ?: "Too many attempts, please try again later.");
                 return;
             }
 

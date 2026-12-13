@@ -811,11 +811,15 @@ if (! function_exists("ctrx_all_routes")) {
 if (! function_exists("ctrx_endpoint")) {
     function ctrx_endpoint()
     {
+        static $endpoint = null;
+        if($endpoint) return $endpoint;
         $param = ctrx_param;
         if (str_starts_with($param, "api/") || str_starts_with($param, "ctrx.yro.ctrstorage.images/")) {
-            return "BE";
+            $endpoint =  "BE";
+        }else{
+            $endpoint = "FE";
         }
-        return "FE";
+        return $endpoint;
     }
 }
 
