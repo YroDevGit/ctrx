@@ -193,7 +193,7 @@ class Date
         return array_key_first($map);
     }
 
-    static function seconds_onverter(int $seconds): array
+    static function seconds_converter(int $seconds): array
     {
         if ($seconds < 0) {
             $seconds = 0;

@@ -311,7 +311,7 @@ class Ctrx
                 'window'      => $window,
                 'success'     => false,
                 'retry_after' => $retry,
-                'retry_format' => \Classes\Date::secondsConverter($retry)
+                'retry_format' => \Classes\Date::seconds_converter($retry)
             ]);
             exit;
         }
@@ -406,7 +406,7 @@ class Ctrx
                 'window'      => $window,
                 'success'     => false,
                 'retry_after' => $retry,
-                "retry_format" => \Classes\Date::secondsConverter($retry)
+                "retry_format" => \Classes\Date::seconds_converter($retry)
             ]);
             exit;
         }
