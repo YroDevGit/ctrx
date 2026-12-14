@@ -124,6 +124,38 @@ class Date
         return $map;
     }
 
+    static function format_seconds(int $seconds): string
+    {
+        if ($seconds < 0) {
+            $seconds = 0;
+        }
+
+        if ($seconds < 60) {
+            return $seconds . 's';
+        }
+
+        $units = [
+            'y' => 365 * 24 * 60 * 60,
+            'M' => 30 * 24 * 60 * 60,
+            'w' => 7 * 24 * 60 * 60,
+            'd' => 24 * 60 * 60,
+            'h' => 60 * 60,
+            'm' => 60,
+            's' => 1,
+        ];
+
+        $parts = [];
+        foreach ($units as $label => $size) {
+            if ($seconds >= $size) {
+                $value = intdiv($seconds, $size);
+                $seconds -= $value * $size;
+                $parts[] = $value . $label;
+            }
+        }
+
+        return implode(':', $parts);
+    }
+
     public static function datetime_to_zone(string $offset, ?string $preferred = null): ?string
     {
         $zones = self::datetime_to_zones($offset);
@@ -159,6 +191,30 @@ class Date
         }
 
         return array_key_first($map);
+    }
+
+    static function seconds_onverter(int $seconds): array
+    {
+        if ($seconds < 0) {
+            $seconds = 0;
+        }
+
+        $units = [
+            'years'   => 365 * 24 * 60 * 60,
+            'months'  => 30 * 24 * 60 * 60,
+            'weeks'   => 7 * 24 * 60 * 60,
+            'hours'   => 60 * 60,
+            'minutes' => 60,
+            'seconds' => 1,
+        ];
+
+        $result = [];
+        foreach ($units as $label => $size) {
+            $result[$label] = intdiv($seconds, $size);
+            $seconds -= $result[$label] * $size;
+        }
+
+        return $result;
     }
 
     static function local($date, $timezone = null)

@@ -22,8 +22,19 @@ class Throttle
         return new self($count);
     }
 
-    public function time(int $seconds)
+    public function time(int|null $seconds = null, int|null $minutes = null, int|null $hour = null)
     {
+        if($hour){
+            $min = $hour * 60;
+            $sec = $min * 60;
+            $this->seconds = $sec;
+            return $this;
+        }
+        if($minutes){
+            $sec = $minutes * 60;
+            $this->seconds = $sec;
+            return $this;
+        }
         $this->seconds = $seconds;
         return $this;
     }

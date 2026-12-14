@@ -292,7 +292,7 @@ class Ctrx
 
             include_once "app/php/core/partials/cbe.php";
             if (cbe_ctrx_endpoint() == "FE") {
-                die("Too many attempts, please try again later.");
+                die(self::$xrateMessage ?: "Too many attempts, please try again later.");
                 return;
             }
 
@@ -302,6 +302,7 @@ class Ctrx
 
             $msg = self::$xrateMessage ?: 'Request limit exceeded. Please try again later.';
 
+            $retry = max(0, $window - (time() - $data['start']));
             echo json_encode([
                 'code'        => 429,
                 'message'     => $msg,
@@ -309,7 +310,8 @@ class Ctrx
                 'limit'       => $limit,
                 'window'      => $window,
                 'success'     => false,
-                'retry_after' => max(0, $window - (time() - $data['start']))
+                'retry_after' => $retry,
+                'retry_format' => \Classes\Date::secondsConverter($retry)
             ]);
             exit;
         }
@@ -395,7 +397,7 @@ class Ctrx
             header('Retry-After: ' . max(0, $window - (time() - $data['start'])));
 
             $msg = self::$xrateMessage ?: 'Request limit exceeded. Please try again later.';
-
+            $retry = max(0, $window - (time() - $data['start']));
             echo json_encode([
                 'code'        => 429,
                 'message'     => $msg,
@@ -403,7 +405,8 @@ class Ctrx
                 'limit'       => $limit,
                 'window'      => $window,
                 'success'     => false,
-                'retry_after' => max(0, $window - (time() - $data['start']))
+                'retry_after' => $retry,
+                "retry_format" => \Classes\Date::secondsConverter($retry)
             ]);
             exit;
         }
