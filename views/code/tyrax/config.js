@@ -18,6 +18,10 @@ export const CtrLoading = {
     done: ()=> Loading.load(false)
 }
 
+export const Ctr_Default_Loading_Config = {
+    color: "#287217"
+}
+
 /**
  * Error Handler
  * This is tyrax error handler, where catches all http errors

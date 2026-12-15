@@ -1,5 +1,5 @@
 import { Tyrux } from "./lib/tyrux.js";
-import { headerHandler, errorHandler, CtrLoading } from "../../tyrax/config.js";
+import { headerHandler, errorHandler, CtrLoading, Ctr_Default_Loading_Config } from "../../tyrax/config.js";
 import Ctr from "../mods/ctr.js";
 
 const baseURL = "";   //Backend url end-point
@@ -109,8 +109,8 @@ const configure = {
                 fc2 = () => Ctr.set_loading(false, option?.loading);
             } else if (typeof option?.loading == "object") {
                 let ld = option?.loading;
-                fc1 = () => Ctr.set_loading(true, ld.id ?? ld.element, ld.size);
-                fc2 = () => Ctr.set_loading(false, ld.id ?? ld.element, ld.size);
+                fc1 = () => Ctr.set_loading(true, ld.id ?? ld.element, ld.size, {color:ld.color ?? Ctr_Default_Loading_Config.color ?? undefined});
+                fc2 = () => Ctr.set_loading(false, ld.id ?? ld.element, ld.size, {color:ld.color ?? Ctr_Default_Loading_Config.color ?? undefined});
             } else {
                 fc1 = () => CtrLoading.wait();
                 fc2 = () => CtrLoading.done();
