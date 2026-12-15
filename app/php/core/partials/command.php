@@ -295,7 +295,7 @@ if ($route == "run" || $route == "server") {
     }
     echo "\n✅ Generated .htaccess\n\n";
     exit;
-} else if ($route == "generate:required") {
+} else if ($route == "generate:required" || $route == "ctrx:required") {
     echo "\n";
     if (! file_exists(".htaccess")) {
         copy(
@@ -1367,7 +1367,7 @@ if ($route == "run" || $route == "server") {
 }else if($route == "ctrx:version"){
     $localTag = \Classes\Ctrx::ctrx_version();
     echo "\n⭐ CTRX ".$localTag."\n\n";
-}else if ($route == "update:ctrx") {
+}else if ($route == "ctrx:update") {
     echo "\n";
     $owner = 'YroDevGit';
     $repo  = 'ctrx';
