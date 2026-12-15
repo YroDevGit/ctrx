@@ -660,6 +660,7 @@ if ($is_activated) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Framework Roles Management</title>
+    <?=ctrx_icons()?>
     <style>
         * {
             margin: 0;
@@ -1485,7 +1486,7 @@ if ($is_activated) {
         <?php if ($is_activated): ?>
             <div class="sidebar">
                 <div class="sidebar-header">
-                    <h5>🔒 Roles <span class="role-count">(<?= count($roles) ?>)</span></h5>
+                    <h5><span class="icon"></span> Roles <span class="role-count">(<?= count($roles) ?>)</span></h5>
                     <form method="POST" id="addRoleForm">
                         <input type="hidden" name="action" value="create_role">
                         <div class="input-group">
@@ -1556,14 +1557,14 @@ if ($is_activated) {
                     <p>You are about to deactivate the Role Management System.</p>
                     <p><strong>This will permanently delete the following tables:</strong></p>
                     <ul style="text-align:left;display:inline-block;margin:10px 0;color:#dc3545;">
-                        <li>🗑️ ctrx_roles</li>
-                        <li>🗑️ ctrx_roles_access</li>
+                        <li><span class="icon"></span> ctrx_roles</li>
+                        <li><span class="icon"></span> ctrx_roles_access</li>
                     </ul>
                     <p style="font-size:13px;color:#dc3545;"><strong>All role data and permissions will be permanently lost!</strong></p>
                     <div class="btn-group">
                         <form method="POST" style="display:inline;">
                             <input type="hidden" name="confirm_deactivate" value="yes">
-                            <button type="submit" class="btn btn-danger">🗑️ Confirm Deactivation</button>
+                            <button type="submit" class="btn btn-danger"><span class="icon"></span> Confirm Deactivation</button>
                         </form>
                         <a href="<?= strtok($_SERVER['REQUEST_URI'], '?') ?>" class="btn btn-outline-secondary">Cancel</a>
                     </div>
@@ -1580,32 +1581,32 @@ if ($is_activated) {
                 <?php endif; ?>
 
                 <div style="margin-bottom:15px;" align='right'>
-                    <a href="?deactivate=true" class="deactivate-btn" onclick="return confirm('Are you sure you want to deactivate? This will delete all role tables and data.')">🗑️ Deactivate (Delete Tables)</a>
+                    <a href="?deactivate=true" class="deactivate-btn" onclick="return confirm('Are you sure you want to deactivate? This will delete all role tables and data.')"><span class="icon"></span> Deactivate (Delete Tables)</a>
                 </div>
 
                 <div class="toolbar">
                     <form method="POST" style="display:inline-block;margin:0;">
                         <input type="hidden" name="action" value="export_tables">
-                        <button type="submit" class="btn btn-success">📤 Export Config</button>
+                        <button type="submit" class="btn btn-success"><span class="icon"></span> Export Config</button>
                     </form>
                     <form method="POST" style="display:inline-block;margin:0;" enctype="multipart/form-data">
                         <input type="hidden" name="action" value="import_tables">
                         <div class="file-input-wrapper" style="display:inline-block;">
-                            <button type="button" class="btn btn-primary">📥 Import Config</button>
+                            <button type="button" class="btn btn-primary"><span class="icon"></span> Import Config</button>
                             <input type="file" name="import_file" accept=".json" onchange="this.form.submit()">
                         </div>
                     </form>
                     <form method="POST" style="display:inline-block;margin:0;">
                         <input type="hidden" name="action" value="cleanup_routes">
                         <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to clean up <?= $unused_routes_count ?> unused routes? This will remove entries for pages that no longer exist.')">
-                            🧹 Clear Unused Pages <?php if ($unused_routes_count > 0): ?><span class="badge badge-light" style="background:white;color:#dc3545;margin-left:5px;"><?= $unused_routes_count ?></span><?php endif; ?>
+                        <span class="icon"></span> Clear Unused Pages <?php if ($unused_routes_count > 0): ?><span class="badge badge-light" style="background:white;color:#dc3545;margin-left:5px;"><?= $unused_routes_count ?></span><?php endif; ?>
                         </button>
                     </form>
                 </div>
 
                 <?php if ($selected_role): ?>
                     <div class="d-flex justify-content-between align-items-center mb-4 father-of-title">
-                        <h2>🔑 Access Permissions: <?= htmlspecialchars($selected_role['role_name']) ?></h2>
+                        <h2><span class="icon"></span> Access Permissions: <?= htmlspecialchars($selected_role['role_name']) ?></h2>
                         <span class="badge badge-info"><?= count($all_routes) ?> routes found</span>
                     </div>
 
@@ -1620,7 +1621,7 @@ if ($is_activated) {
                     ?>
                     <?php if (count($legend_colors) > 0): ?>
                         <div class="legend">
-                            <strong>📌 Directory Colors:</strong>
+                            <strong>Directory Colors:</strong>
                             <div class="legend-colors">
                                 <?php foreach ($legend_colors as $color): ?>
                                     <span class="legend-item">
@@ -1707,7 +1708,7 @@ if ($is_activated) {
                                 <?php endif; ?>
                             </div>
                             <div class="card-footer">
-                                <button type="submit" class="btn btn-success">💾 Save Permissions</button>
+                                <button type="submit" class="btn btn-success"><span class="icon"></span> Save Permissions</button>
                                 <button type="button" class="btn btn-outline-secondary" onclick="selectAll(true)">✓ Select All</button>
                                 <button type="button" class="btn btn-outline-secondary" onclick="selectAll(false)">✕ Unselect All</button>
                             </div>
@@ -1715,7 +1716,7 @@ if ($is_activated) {
                     </form>
                 <?php else: ?>
                     <div class="text-center py-5">
-                        <div style="font-size:60px;color:#ccc;">🔒</div>
+                        <div style="font-size:60px;color:#ccc;"><span class="icon"></span></div>
                         <h4 class="mt-3">No role selected</h4>
                         <p class="text-muted">Please select a role from the sidebar to manage its permissions.</p>
                     </div>
