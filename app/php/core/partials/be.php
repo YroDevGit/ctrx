@@ -752,6 +752,27 @@ if (! function_exists("get_user_data")) {
     }
 }
 
+if (! function_exists("set_user_data")) {
+    function set_user_data(array $data, int $duration = 1440)
+    {
+        return \Classes\Ctrx::set_user_data($data, $duration);
+    }
+}
+
+if (! function_exists("set_user_role")) {
+    function set_user_role(string|int $role, $autoAdmin = true)
+    {
+        return \Classes\Ctrx::set_user_role($role, $autoAdmin);
+    }
+}
+
+if (! function_exists("set_logout_page")) {
+    function set_logout_page(string $logoutPage)
+    {
+        return \Classes\Ctrx::set_logout_page($logoutPage);
+    }
+}
+
 if (! function_exists("my_id")) {
     function my_id(string $column = "id")
     {
