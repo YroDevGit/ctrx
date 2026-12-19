@@ -264,6 +264,14 @@ if (! function_exists("get")) {
     }
 }
 
+if (! function_exists("route_param")) {
+    /** (Any) returns a captured {param} from the matched route pattern, or $default */
+    function route_param(string $key, mixed $default = null): mixed
+    {
+        return \Classes\Router::param($key, $default);
+    }
+}
+
 if (! function_exists("get_decrypt")) {
     /** (Any) returns the value of the get */
     function get_decrypt(string $key, $errorMessage = null, $trim = true)

@@ -9,6 +9,8 @@ class Router
 {
 
     private static $parent = "";
+    private static array $patterns = [];
+    private static array $params = [];
     private string $route = "";
     private string $group = "";
     private array $arr = [];
@@ -107,6 +109,81 @@ class Router
         $checked[$route] = true;
     }
 
+    private static function registerPattern(string $url, string $controller, string $key): void
+    {
+        self::$patterns[$key][] = [
+            "url" => $url,
+            "segs" => self::compile($url),
+            "route" => $controller,
+        ];
+    }
+
+    private static function compile(string $url): array
+    {
+        $segs = explode("/", $url);
+        $names = [];
+        foreach ($segs as $seg) {
+            if ($seg === "") {
+                throw new Exception("Route pattern '$url': empty segment");
+            }
+            if (! str_contains($seg, "{")) {
+                continue;
+            }
+            if (! preg_match('/^\{([a-zA-Z_][a-zA-Z0-9_]*)\}$/', $seg, $m)) {
+                throw new Exception("Route pattern '$url': segment '$seg' is not a valid {param}. "
+                                  . "Braces must fill a whole segment and name a valid variable, "
+                                  . "as in 'user/{id}'.");
+            }
+            if (isset($names[$m[1]])) {
+                throw new Exception("Route pattern '$url': duplicate param '{$m[1]}'");
+            }
+            $names[$m[1]] = true;
+        }
+        return $segs;
+    }
+
+    private static function paramName(string $seg): string
+    {
+        return substr($seg, 1, -1);
+    }
+
+    public static function match(string $method, string $path): ?array
+    {
+        $key = strtolower($method);
+        if (! isset(self::$patterns[$key])) {
+            return null;
+        }
+        $segs = explode("/", $path);
+        foreach (self::$patterns[$key] as $p) {
+            if (count($p['segs']) !== count($segs)) {
+                continue;
+            }
+            $params = [];
+            $ok = true;
+            foreach ($p['segs'] as $i => $seg) {
+                if (str_starts_with($seg, "{")) {
+                    $params[self::paramName($seg)] = rawurldecode($segs[$i]);
+                    continue;
+                }
+                if ($seg !== $segs[$i]) {
+                    $ok = false;
+                    break;
+                }
+            }
+            if (! $ok) {
+                continue;
+            }
+            self::$params = $params;
+            return ["route" => $p['route'], "params" => $params];
+        }
+        return null;
+    }
+
+    public static function param(string $key, mixed $default = null): mixed
+    {
+        return self::$params[$key] ?? $default;
+    }
+
     public function intro(string ...$middleware)
     {
         return $this->middleware(...$middleware);
@@ -188,8 +265,16 @@ class Router
                     $newv = isset($newvexpl[0]) ? trim($newvexpl[0]) : null;
                     $rename = isset($newvexpl[1]) ? trim($newvexpl[1]) : null;
                     $rename = $rename ? $rename : $newv;
+                    if (is_string($newv) && str_contains($newv, "{")) {
+                        throw new Exception("Route '$v': the {param} belongs after '>>' — "
+                                          . "the part before '>>' is the controller file");
+                    }
                     self::checkRoutes($newv);
                     $key = strtolower($k);
+                    if (is_string($rename) && str_contains($rename, "{")) {
+                        self::registerPattern($pref ? $pref . "/" . $rename : $rename, $newv, $key);
+                        continue;
+                    }
                     $newkey = "ctrx_" . $key . "_" . $rename;
                     if ($pref) {
                         $newkey = "ctrx_" . $key . "_" . $pref . "/" . $rename;
@@ -206,6 +291,15 @@ class Router
                         throw new Exception("Route pattern error");
                     }
                     $key = strtolower($k);
+                    if (is_string($sec) && str_contains($sec, "{")) {
+                        if (str_contains((string) $first, "{")) {
+                            throw new Exception("Route pattern '$sec': the {param} belongs in the second position, "
+                                              . "the first position is the controller file");
+                        }
+                        self::checkRoutes($first);
+                        self::registerPattern($pref ? $pref . "/" . $sec : $sec, $first, $key);
+                        continue;
+                    }
                     self::checkRoutes($first);
                     if ($pref) {
                         $newkey = "ctrx_" . $key . "_" . $pref . "/" . $sec;

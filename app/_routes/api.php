@@ -2,7 +2,7 @@
 use Classes\Router;
 
 Router::group(
-    ["get" => "admin/add"],
-    ["get" => "user/add"],
+    makeRoute(method:"get", controller:"admin/add"),
+    makeRoute(method:"get", controller:"user/add", as:"user/{id}/{dept}"),
 );
 

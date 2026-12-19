@@ -168,6 +168,18 @@ if (str_starts_with($req, "api/")) {
         }
         $is_in = isset($_REQUEST["ctrx_" . $reqmeth . "_" . $newReq]) ? $_REQUEST["ctrx_" . $reqmeth . "_" . $newReq] : null;
         if (! $is_in) {
+            $autoLive = env("auto_routes") == "yes"
+                && \Classes\Ctrx::file_exists_strict("app/_controller/" . append_php($newReq));
+            if (! $autoLive) {
+                $matched = \Classes\Router::match($reqmeth, $newReq);
+                if ($matched) {
+                    foreach ($matched['params'] as $pk => $pv) { $_GET[$pk] = $pv; }
+                    $is_in = ["route" => $matched['route'], "method" => $reqmeth,
+                              "intro" => "ctrx_" . $reqmeth . "_"];
+                }
+            }
+        }
+        if (! $is_in) {
             if (env("auto_routes") == "yes") {
                 $newReqPHP = append_php($newReq);
                 if (! \Classes\Ctrx::file_exists_strict("app/_controller/$newReqPHP")) {
